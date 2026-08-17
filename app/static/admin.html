@@ -1,0 +1,827 @@
+<!DOCTYPE html>
+<html lang="ru">
+
+<head>
+
+    <meta charset="UTF-8">
+
+    <meta
+        name="viewport"
+        content="width=device-width, initial-scale=1.0"
+    >
+
+    <title>FixTech — Админ-панель</title>
+
+    <link
+        rel="stylesheet"
+        href="/static/style.css"
+    >
+
+</head>
+
+
+<body>
+
+
+<header class="admin-header">
+
+    <div class="container admin-header-inner">
+
+        <div class="logo">
+            FixTech
+        </div>
+
+
+        <a
+            href="/logout"
+            class="logout-button"
+        >
+            🚪 Выйти
+        </a>
+
+    </div>
+
+</header>
+
+
+
+<main>
+
+<section class="request-section">
+
+<div class="container">
+
+<div class="form-card">
+
+
+<h2>
+    Заявки
+</h2>
+
+
+<p class="form-description">
+    Панель управления заявками клиентов
+</p>
+
+
+
+<!-- =====================================
+     Статистика
+===================================== -->
+
+<div class="stats-grid">
+
+
+<div class="stat-card">
+
+    <div class="stat-icon">
+        🆕
+    </div>
+
+    <div
+        class="stat-number"
+        id="statNew"
+    >
+        0
+    </div>
+
+    <div class="stat-label">
+        Новых
+    </div>
+
+</div>
+
+
+
+<div class="stat-card">
+
+    <div class="stat-icon">
+        🔧
+    </div>
+
+    <div
+        class="stat-number"
+        id="statProgress"
+    >
+        0
+    </div>
+
+    <div class="stat-label">
+        В работе
+    </div>
+
+</div>
+
+
+
+<div class="stat-card">
+
+    <div class="stat-icon">
+        ✅
+    </div>
+
+    <div
+        class="stat-number"
+        id="statCompleted"
+    >
+        0
+    </div>
+
+    <div class="stat-label">
+        Завершено
+    </div>
+
+</div>
+
+
+
+<div class="stat-card">
+
+    <div class="stat-icon">
+        📋
+    </div>
+
+    <div
+        class="stat-number"
+        id="statTotal"
+    >
+        0
+    </div>
+
+    <div class="stat-label">
+        Всего
+    </div>
+
+</div>
+
+
+</div>
+
+
+
+<!-- =====================================
+     Фильтры
+===================================== -->
+
+<div class="filters">
+
+
+<div class="filter-group">
+
+<label for="statusFilter">
+    Статус
+</label>
+
+
+<select id="statusFilter">
+
+<option value="all">
+    Все заявки
+</option>
+
+<option value="new">
+    🆕 Новые
+</option>
+
+<option value="in_progress">
+    🔧 В работе
+</option>
+
+<option value="completed">
+    ✅ Завершённые
+</option>
+
+<option value="rejected">
+    ❌ Отклонённые
+</option>
+
+</select>
+
+</div>
+
+
+
+<div class="filter-group">
+
+<label for="searchInput">
+    Поиск
+</label>
+
+
+<input
+    type="text"
+    id="searchInput"
+    placeholder="Имя или телефон..."
+>
+
+
+</div>
+
+
+</div>
+
+
+
+<!-- =====================================
+     Заявки
+===================================== -->
+
+<div id="requests">
+
+    Загрузка...
+
+</div>
+
+
+</div>
+
+</div>
+
+</section>
+
+</main>
+
+
+
+<footer class="footer">
+
+<div class="container">
+
+    FixTech © 2026
+
+</div>
+
+</footer>
+
+
+
+<script>
+
+
+// =========================================
+// Текущие фильтры
+// =========================================
+
+let currentStatus = "all";
+
+let currentSearch = "";
+
+
+// =========================================
+// Элементы интерфейса
+// =========================================
+
+const statusFilter =
+    document.getElementById(
+        "statusFilter"
+    );
+
+
+const searchInput =
+    document.getElementById(
+        "searchInput"
+    );
+
+
+// =========================================
+// Изменение статуса фильтра
+// =========================================
+
+statusFilter.addEventListener(
+    "change",
+    function() {
+
+        currentStatus =
+            this.value;
+
+        loadRequests();
+
+    }
+);
+
+
+// =========================================
+// Поиск
+// =========================================
+
+let searchTimer;
+
+
+searchInput.addEventListener(
+    "input",
+    function() {
+
+        clearTimeout(
+            searchTimer
+        );
+
+
+        searchTimer =
+            setTimeout(
+                function() {
+
+                    currentSearch =
+                        searchInput.value;
+
+                    loadRequests();
+
+                },
+                300
+            );
+
+    }
+);
+
+
+// =========================================
+// Статистика
+// =========================================
+
+async function loadStats() {
+
+    try {
+
+        const response =
+            await fetch(
+                "/requests/stats"
+            );
+
+
+        if (!response.ok) {
+
+            throw new Error(
+                "Ошибка статистики"
+            );
+
+        }
+
+
+        const stats =
+            await response.json();
+
+
+        document.getElementById(
+            "statNew"
+        ).textContent =
+            stats.new;
+
+
+        document.getElementById(
+            "statProgress"
+        ).textContent =
+            stats.in_progress;
+
+
+        document.getElementById(
+            "statCompleted"
+        ).textContent =
+            stats.completed;
+
+
+        document.getElementById(
+            "statTotal"
+        ).textContent =
+            stats.total;
+
+    }
+
+
+    catch (error) {
+
+        console.error(
+            error
+        );
+
+    }
+
+}
+
+
+// =========================================
+// Загрузка заявок
+// =========================================
+
+async function loadRequests() {
+
+    const container =
+        document.getElementById(
+            "requests"
+        );
+
+
+    container.innerHTML =
+        "Загрузка...";
+
+
+    try {
+
+        let url =
+            "/requests";
+
+
+        const params =
+            new URLSearchParams();
+
+
+        if (
+            currentStatus !== "all"
+        ) {
+
+            params.append(
+                "status",
+                currentStatus
+            );
+
+        }
+
+
+        if (
+            currentSearch.trim() !== ""
+        ) {
+
+            params.append(
+                "search",
+                currentSearch.trim()
+            );
+
+        }
+
+
+        const queryString =
+            params.toString();
+
+
+        if (queryString) {
+
+            url +=
+                "?" +
+                queryString;
+
+        }
+
+
+        const response =
+            await fetch(
+                url
+            );
+
+
+        if (!response.ok) {
+
+            throw new Error(
+                "Ошибка загрузки заявок"
+            );
+
+        }
+
+
+        const requests =
+            await response.json();
+
+
+        container.innerHTML =
+            "";
+
+
+        if (
+            requests.length === 0
+        ) {
+
+            container.innerHTML = `
+
+                <div class="empty-state">
+
+                    <div>
+                        🔍
+                    </div>
+
+                    <p>
+                        Заявок не найдено
+                    </p>
+
+                </div>
+
+            `;
+
+            return;
+
+        }
+
+
+        requests.forEach(
+            request => {
+
+                const card =
+                    document.createElement(
+                        "div"
+                    );
+
+
+                card.className =
+                    "request-card";
+
+
+                let statusText =
+                    "";
+
+
+                let statusClass =
+                    "";
+
+
+                if (
+                    request.status ===
+                    "new"
+                ) {
+
+                    statusText =
+                        "🆕 Новая";
+
+                    statusClass =
+                        "status-new";
+
+                }
+
+
+                else if (
+                    request.status ===
+                    "in_progress"
+                ) {
+
+                    statusText =
+                        "🔧 В работе";
+
+                    statusClass =
+                        "status-progress";
+
+                }
+
+
+                else if (
+                    request.status ===
+                    "completed"
+                ) {
+
+                    statusText =
+                        "✅ Завершена";
+
+                    statusClass =
+                        "status-completed";
+
+                }
+
+
+                else if (
+                    request.status ===
+                    "rejected"
+                ) {
+
+                    statusText =
+                        "❌ Отклонена";
+
+                    statusClass =
+                        "status-rejected";
+
+                }
+
+
+                card.innerHTML = `
+
+                    <div class="request-header">
+
+                        <strong>
+                            Заявка #${request.id}
+                        </strong>
+
+                        <span
+                            class="${statusClass}"
+                        >
+                            ${statusText}
+                        </span>
+
+                    </div>
+
+
+                    <div class="request-info">
+
+                        <p>
+                            👤
+                            <strong>
+                                Клиент:
+                            </strong>
+                            ${request.name}
+                        </p>
+
+
+                        <p>
+                            📱
+                            <strong>
+                                Телефон:
+                            </strong>
+                            ${request.phone}
+                        </p>
+
+
+                        <p>
+                            💻
+                            <strong>
+                                Устройство:
+                            </strong>
+                            ${request.device}
+                        </p>
+
+
+                        <p>
+                            🔧
+                            <strong>
+                                Проблема:
+                            </strong>
+                            ${request.problem}
+                        </p>
+
+                    </div>
+
+
+                    <div class="request-actions">
+
+
+                        ${
+                            request.status ===
+                            "new"
+
+                            ? `
+
+                                <button
+                                    onclick="
+                                        updateStatus(
+                                            ${request.id},
+                                            'in_progress'
+                                        )
+                                    "
+                                >
+                                    🔧 Взять в работу
+                                </button>
+
+
+                                <button
+                                    class="button-danger"
+                                    onclick="
+                                        updateStatus(
+                                            ${request.id},
+                                            'rejected'
+                                        )
+                                    "
+                                >
+                                    ❌ Отклонить
+                                </button>
+
+                            `
+
+                            : ""
+
+                        }
+
+
+                        ${
+                            request.status ===
+                            "in_progress"
+
+                            ? `
+
+                                <button
+                                    onclick="
+                                        updateStatus(
+                                            ${request.id},
+                                            'completed'
+                                        )
+                                    "
+                                >
+                                    ✅ Завершить
+                                </button>
+
+                            `
+
+                            : ""
+
+                        }
+
+                    </div>
+
+
+                    <div class="request-date">
+
+                        Создана:
+                        ${request.created_at}
+
+                    </div>
+
+                `;
+
+
+                container.appendChild(
+                    card
+                );
+
+            }
+        );
+
+    }
+
+
+    catch (error) {
+
+        console.error(
+            error
+        );
+
+
+        container.innerHTML = `
+
+            <div class="empty-state">
+
+                ❌
+                Не удалось загрузить заявки.
+
+            </div>
+
+        `;
+
+    }
+
+}
+
+
+// =========================================
+// Изменение статуса
+// =========================================
+
+async function updateStatus(
+    requestId,
+    newStatus
+) {
+
+    try {
+
+        const response =
+            await fetch(
+                `/requests/${requestId}/status?status=${newStatus}`,
+                {
+                    method: "PATCH"
+                }
+            );
+
+
+        const result =
+            await response.json();
+
+
+        if (!response.ok) {
+
+            alert(
+                result.error ||
+                "Ошибка изменения статуса"
+            );
+
+            return;
+
+        }
+
+
+        await loadStats();
+
+        await loadRequests();
+
+    }
+
+
+    catch (error) {
+
+        console.error(
+            error
+        );
+
+
+        alert(
+            "Ошибка соединения с сервером"
+        );
+
+    }
+
+}
+
+
+// =========================================
+// Запуск
+// =========================================
+
+loadStats();
+
+loadRequests();
+
+
+</script>
+
+
+</body>
+
+</html>
